@@ -1,21 +1,6 @@
 {
   "name": "WhatsApp Issue Management AI",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
-  "features": {
-    "ghcr.io/devcontainers/features/python:1": {
-      "version": "3.12"
-    },
-    "ghcr.io/devcontainers/features/node:1": {
-      "version": "lts"
-    },
-    "ghcr.io/devcontainers/features/git:1": {
-      "version": "latest"
-    },
-    "ghcr.io/devcontainers/features/github-cli:1": {
-      "version": "latest"
-    },
-    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
-  },
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
   "customizations": {
     "vscode": {
       "extensions": [
@@ -36,11 +21,9 @@
         "terminal.integrated.defaultProfile.linux": "bash",
         "files.eol": "\n",
         "files.insertFinalNewline": true,
-        "editor.formatOnSave": true,
-        "python.defaultInterpreterPath": "/usr/local/bin/python"
+        "editor.formatOnSave": true
       }
     }
   },
-  "postCreateCommand": "bash scripts/setup-devcontainer.sh",
-  "remoteUser": "vscode"
+  "postCreateCommand": "bash scripts/setup-devcontainer.sh"
 }
