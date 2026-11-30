@@ -1,0 +1,113 @@
+﻿# Local development PostgreSQL and WAHA (WhatsApp HTTP API gateway) for the backend.
+# Start:  docker compose up -d
+# Stop:   docker compose down          (keeps data volumes)
+# Reset:  docker compose down -v       (deletes data volumes - irreversible)
+name: whatsapp-issue-management-ai
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-app}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  # WAHA - self-hosted WhatsApp HTTP API gateway (unofficial, WhatsApp-Web
+  # based). Persistent session credentials live in the waha_sessions volume.
+  # Connect a WhatsApp account by scanning the QR at
+  # http://127.0.0.1:3000 (Dashboard) - the dashboard is bound to localhost
+  # only. The free CORE tier supports HMAC webhook signing.
+  waha:
+    image: devlikeapro/waha
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      # Require X-Api-Key on every WAHA API request.
+      WAHA_API_KEY: ${WAHA_API_KEY:-}
+      # Deliver only inbound "message" events to the backend webhook.
+      # host.docker.internal resolves to the host running Docker (backend on
+      # 127.0.0.1:8000).
+      WHATSAPP_HOOK_URL: ${WAHA_WEBHOOK_URL:-http://host.docker.internal:8000/api/v1/webhooks/waha}
+      WHATSAPP_HOOK_EVENTS: ${WAHA_WEBHOOK_EVENTS:-message}
+      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_WEBHOOK_SECRET:-}
+      WHATSAPP_HOOK_RETRIES_POLICY: ${WAHA_WEBHOOK_RETRIES_POLICY:-exponential}
+      WHATSAPP_HOOK_RETRIES_ATTEMPTS: ${WAHA_WEBHOOK_RETRIES_ATTEMPTS:-10}
+      WHATSAPP_HOOK_RETRIES_DELAY_SECONDS: ${WAHA_WEBHOOK_RETRIES_DELAY_SECONDS:-2}
+      # Stable dashboard/Swagger login for the local WAHA GUI (localhost
+      # only). WAHA generates fresh credentials on every start when these
+      # are unset, which makes the dashboard login change each restart; set
+      # them in .env (see .env.example) to keep one login.
+      WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME:-admin}
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:-}
+      WHATSAPP_SWAGGER_USERNAME: ${WHATSAPP_SWAGGER_USERNAME:-admin}
+      WHATSAPP_SWAGGER_PASSWORD: ${WHATSAPP_SWAGGER_PASSWORD:-}
+    volumes:
+      - waha_sessions:/app/.sessions
+    depends_on:
+      - db
+
+  # FastAPI backend (containerized path). Start together with the dashboard
+  # via:  docker compose --profile app up -d
+  # The default `docker compose up -d` (db + waha only) is unchanged, so the
+  # host-run backend workflow in docs/README keeps working.
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    profiles: ["app"]
+    env_file:
+      - .env
+    environment:
+      # Inside the compose network "localhost" is the container itself; point
+      # at the db service. WAHA is reached by service name too.
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@db:5432/${POSTGRES_DB:-app}
+      WAHA_API_URL: http://waha:3000
+      WAHA_WEBHOOK_URL: http://backend:8000/api/v1/webhooks/waha
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # Next.js admin dashboard (containerized path). Proxies /api/* to the
+  # backend service, so the browser only talks to the dashboard origin.
+  dashboard:
+    build: ./frontend
+    restart: unless-stopped
+    profiles: ["app"]
+    environment:
+      BACKEND_INTERNAL_URL: http://backend:8000
+    ports:
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/login').then(function(r){if(!r.ok){process.exit(1)}}).catch(function(){process.exit(1)})"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+volumes:
+  pgdata:
+  waha_sessions:

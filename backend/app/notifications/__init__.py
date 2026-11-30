@@ -1,0 +1,1 @@
+"""Outbound notifications: templates, decision logic, and the outbox service."""
