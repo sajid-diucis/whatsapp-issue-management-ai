@@ -1,17 +1,6 @@
 # WhatsApp Issue Management AI
 
-> **Status: M0 foundation + M1 ingestion + M2.1 AI extraction + M2.2 duplicate detection + M3 outbound replies + M3 admin dashboard + M4 SLA & follow-up + M5 reporter communication & evidence + M6 conversation window complete.**
-> The backend receives authenticated WhatsApp webhooks (WAHA live; Meta Cloud API adapter
-> available), persists messages and processing jobs durably and idempotently, runs real AI
-> message understanding (noise filter + Groq structured extraction, schema-validated and
-> audited), and can reply to reporters: automatic acknowledgements for genuine reports and
-> admin-triggered resolution notifications, via short multilingual templates (no extra AI
-> cost). New reports are matched to existing issues by a conservative two-stage duplicate
-> detector (cheap lexical prefilter, AI judgment only in the uncertain band); a confident
-> match links the report to the existing issue instead of creating a duplicate. A web admin
-> dashboard (Next.js + TypeScript + Tailwind, session-auth with roles) provides overview
-> metrics, issue search/filter/assign/status/resolve, internal notes, team management,
-> analytics, and settings — all from real database data.
+> 
 
 An AI-powered **issue management** system for WhatsApp — not a chatbot. People report problems
 in private chats or monitored groups; the system ingests the messages, extracts structured issue
